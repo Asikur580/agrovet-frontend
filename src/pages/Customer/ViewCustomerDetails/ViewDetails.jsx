@@ -39,6 +39,7 @@ const ViewDetails = ({ setLoader }) => {
     old_due: "",
     total_purchases: "",
     total_payments: "",
+    pending_payments: "",
     total_due: "",
     credit_limit: "",
   });
@@ -65,6 +66,7 @@ const ViewDetails = ({ setLoader }) => {
               old_due: res.customer_details.old_due,
               total_purchases: res.total_purchases,
               total_payments: res.total_payments,
+              pending_payments: res.pending_payments,
               total_due: res.total_due,
               credit_limit: res.customer_details.credit_limit,
             });
@@ -216,7 +218,14 @@ const ViewDetails = ({ setLoader }) => {
                       <tr className="align-top">
                         <td className="w-3">Payments</td>
                         <td className="w-5 text-center font-black">:</td>
-                        <td>{info.total_payments}</td>
+                        <td>
+                          {info.total_payments}
+                          {Number(info.pending_payments || 0) > 0 && (
+                            <span className="text-amber-600 font-semibold text-xs ml-2">
+                              (⏳ Pending: Tk {info.pending_payments})
+                            </span>
+                          )}
+                        </td>
                       </tr>
                       <tr className="align-top">
                         <td className="w-3">Due</td>

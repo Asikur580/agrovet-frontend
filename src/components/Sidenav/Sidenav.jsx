@@ -64,6 +64,7 @@ const sidenav = (props) => {
         path.match("/invoice/")[0] == "/invoice/");
     const isReportPath =
       path == "/sales-report" ||
+      path == "/payment-approvals" ||
       path == "/payment-history-report" ||
       path == "/top-selling-products" ||
       path == "/cash-credit-sales-report" ||
@@ -195,6 +196,13 @@ const sidenav = (props) => {
   const office_cost = useMemo(
     () =>
       ["Developer", "Office-cost-page"].some((item) => userRole.includes(item)),
+    [userRole]
+  );
+  const payment_approval = useMemo(
+    () =>
+      ["Developer", "Payment-approval-page", "Payment-approve", "Payment-reject"].some((item) =>
+        userRole.includes(item)
+      ),
     [userRole]
   );
   // console.log(dashboard);
@@ -502,6 +510,14 @@ const sidenav = (props) => {
                   <p>Sales report</p>
                 </NavLink>
               </li>
+              {payment_approval && (
+                <li>
+                  <NavLink to="/payment-approvals" onClick={CloseSideNav}>
+                    <FaHandPointRight className="icon" size={16} />
+                    <p>Payment approvals</p>
+                  </NavLink>
+                </li>
+              )}
               <li>
                 <NavLink to="/payment-history-report" onClick={CloseSideNav}>
                   <FaHandPointRight className="icon" size={16} />

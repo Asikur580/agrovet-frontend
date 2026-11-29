@@ -37,7 +37,7 @@ import "./TotalSalesSummary.css";
 const { RangePicker } = DatePicker;
 
 const TotalSalesSummary = ({ setLoader }) => {
-  const { headers } = useContext(AuthContext);
+  const { headers, userDesignationSlug } = useContext(AuthContext);
   const stickyRef = useStickyScroll(67);
 
   const today = useMemo(() => dayjs().format("YYYY-MM-DD"), []);
@@ -47,12 +47,29 @@ const TotalSalesSummary = ({ setLoader }) => {
     start: today,
     end: today,
   });
+  const [employeeId, setEmployeeId] = useState("");
+  const [employees, setEmployees] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [hideZeroSales, setHideZeroSales] = useState(false);
   const [sortConfig, setSortConfig] = useState({
     key: "total_sales",
     direction: "desc",
   });
+
+  const canFilterOfficers = useMemo(() => {
+    if (!userDesignationSlug) return true;
+    if (Array.isArray(userDesignationSlug)) {
+      if (userDesignationSlug.length === 0) return true;
+      return userDesignationSlug.some((slug) =>
+        ["admin", "super_admin", "developer", "rsm", "manager"].includes(
+          String(slug).toLowerCase()
+        )
+      );
+    }
+    return ["admin", "super_admin", "developer", "rsm", "manager"].some((r) =>
+      String(userDesignationSlug).toLowerCase().includes(r)
+    );
+  }, [userDesignationSlug]);
 
   const [reportData, setReportData] = useState({
     summary: {
@@ -74,6 +91,24 @@ const TotalSalesSummary = ({ setLoader }) => {
   const [loading, setLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
+  // Fetch employees list for role filter
+  const fetchEmployees = useCallback(async () => {
+    try {
+      const res = await ApiConfig.get("/employees", { headers });
+      if (res.data?.data) {
+        setEmployees(res.data.data);
+      }
+    } catch (err) {
+      console.error("Failed to load employees:", err);
+    }
+  }, [headers]);
+
+  useEffect(() => {
+    if (canFilterOfficers) {
+      fetchEmployees();
+    }
+  }, [fetchEmployees, canFilterOfficers]);
+
   // Employee drilldown modal state
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -92,6 +127,9 @@ const TotalSalesSummary = ({ setLoader }) => {
         params.append("from_date", dateRange.start);
         params.append("to_date", dateRange.end);
       }
+      if (employeeId) {
+        params.append("employee_id", employeeId);
+      }
 
       const res = await ApiConfig.get(`/employee-sales-summary?${params.toString()}`, {
         headers,
@@ -106,7 +144,7 @@ const TotalSalesSummary = ({ setLoader }) => {
       setLoading(false);
       if (setLoader) setLoader(false);
     }
-  }, [headers, preset, dateRange, setLoader]);
+  }, [headers, preset, dateRange, employeeId, setLoader]);
 
   useEffect(() => {
     fetchSummary();
@@ -273,6 +311,27 @@ const TotalSalesSummary = ({ setLoader }) => {
     return Number(num || 0).toLocaleString("en-IN");
   };
 
+  const officerOptions = useMemo(() => {
+    if (employees && employees.length > 0) {
+      return employees.map((emp) => ({
+        id: emp.id,
+        name: emp.name,
+        code: emp.employee_id,
+      }));
+    }
+    return (reportData.employees || []).map((emp) => ({
+      id: emp.employee_id,
+      name: emp.employee_name,
+      code: emp.employee_code,
+    }));
+  }, [employees, reportData.employees]);
+
+  const selectedOfficerName = useMemo(() => {
+    if (!employeeId) return "All Officers";
+    const found = officerOptions.find((e) => String(e.id) === String(employeeId));
+    return found ? found.name : "Selected Officer";
+  }, [employeeId, officerOptions]);
+
   const periodLabel = useMemo(() => {
     if (preset === "all") return "All Time";
     if (dateRange.start && dateRange.end) {
@@ -290,7 +349,12 @@ const TotalSalesSummary = ({ setLoader }) => {
     shareReportWhatsApp({
       title: "Total Sales Summary",
       period: periodLabel,
-      officer: searchQuery.trim() ? `Search: "${searchQuery}"` : "All Officers",
+      officer:
+        selectedOfficerName !== "All Officers"
+          ? selectedOfficerName
+          : searchQuery.trim()
+          ? `Search: "${searchQuery}"`
+          : "All Officers",
       summaryItems: [
         {
           label: "Total Sales",
@@ -331,7 +395,12 @@ const TotalSalesSummary = ({ setLoader }) => {
     shareReportGmail({
       title: "Total Sales Summary",
       period: periodLabel,
-      officer: searchQuery.trim() ? `Search: "${searchQuery}"` : "All Officers",
+      officer:
+        selectedOfficerName !== "All Officers"
+          ? selectedOfficerName
+          : searchQuery.trim()
+          ? `Search: "${searchQuery}"`
+          : "All Officers",
       summaryItems: [
         {
           label: "Total Sales",
@@ -380,7 +449,11 @@ const TotalSalesSummary = ({ setLoader }) => {
 
       const { summary } = reportData;
       const title = "Radiant Agrovet - Total & Employee-Wise Sales Summary";
-      const periodSub = `Period: ${periodLabel} | Exported: ${dayjs().format("YYYY-MM-DD HH:mm")}`;
+      const officerSub =
+        selectedOfficerName !== "All Officers" ? ` | Officer: ${selectedOfficerName}` : "";
+      const periodSub = `Period: ${periodLabel}${officerSub} | Exported: ${dayjs().format(
+        "YYYY-MM-DD HH:mm"
+      )}`;
 
       const dataRows = [
         [title],
@@ -556,7 +629,8 @@ const TotalSalesSummary = ({ setLoader }) => {
         preset === "all"
           ? "all-time"
           : `${dateRange.start || today}-to-${dateRange.end || today}`;
-      XLSX.writeFile(wb, `Total-Sales-Summary-${fileSlug}.xlsx`);
+      const officerSlug = employeeId ? `-officer-${employeeId}` : "";
+      XLSX.writeFile(wb, `Total-Sales-Summary-${fileSlug}${officerSlug}.xlsx`);
     } catch (err) {
       console.error("Excel export error:", err);
       alert("Failed to export Excel. Please try again.");
@@ -590,9 +664,17 @@ const TotalSalesSummary = ({ setLoader }) => {
             </div>
           </div>
 
-          <div className="TotalSalesSummary-period-pill">
-            <FaCalendarDays size={13} />
-            <span>Showing: {periodLabel}</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {selectedOfficerName !== "All Officers" && (
+              <div className="TotalSalesSummary-period-pill bg-purple-50 border-purple-200 text-purple-700">
+                <FaUsers size={13} />
+                <span>Officer: {selectedOfficerName}</span>
+              </div>
+            )}
+            <div className="TotalSalesSummary-period-pill">
+              <FaCalendarDays size={13} />
+              <span>Showing: {periodLabel}</span>
+            </div>
           </div>
         </div>
 
@@ -651,6 +733,25 @@ const TotalSalesSummary = ({ setLoader }) => {
                 className="TotalSalesSummary-rangepicker"
               />
             </div>
+
+            {/* Sales Officer Filter */}
+            {canFilterOfficers && (
+              <div className="TotalSalesSummary-filter-group">
+                <label className="TotalSalesSummary-filter-label">Sales Officer</label>
+                <select
+                  value={employeeId}
+                  onChange={(e) => setEmployeeId(e.target.value)}
+                  className="TotalSalesSummary-select"
+                >
+                  <option value="">All Officers ({officerOptions.length})</option>
+                  {officerOptions.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name} {emp.code ? `(${emp.code})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {/* Quick Employee Search */}
             <div className="TotalSalesSummary-filter-group flex-1 min-w-[200px]">
@@ -1129,7 +1230,9 @@ const TotalSalesSummary = ({ setLoader }) => {
           <h2>Radiant Agrovet</h2>
           <h3>Total Sales &amp; Employee-Wise Summary</h3>
           <p>
-            Period: {periodLabel} | Printed: {dayjs().format("DD MMM YYYY hh:mm A")}
+            Period: {periodLabel}
+            {selectedOfficerName !== "All Officers" ? ` | Sales Officer: ${selectedOfficerName}` : ""}{" "}
+            | Printed: {dayjs().format("DD MMM YYYY hh:mm A")}
           </p>
         </div>
 

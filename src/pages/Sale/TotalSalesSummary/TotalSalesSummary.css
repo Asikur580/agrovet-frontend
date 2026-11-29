@@ -112,6 +112,26 @@
   border-color: #cbd5e1;
 }
 
+.TotalSalesSummary-select {
+  height: 34px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  color: #1e293b;
+  outline: none;
+  background: #ffffff;
+  min-width: 170px;
+  max-width: 250px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.TotalSalesSummary-select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
 .TotalSalesSummary-search-box {
   position: relative;
   display: flex;

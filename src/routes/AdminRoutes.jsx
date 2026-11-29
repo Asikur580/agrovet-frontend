@@ -43,6 +43,7 @@ import PaymentHistoryReport from "../pages/Sale/PaymentHistoryReport/PaymentHist
 import TopSellingProducts from "../pages/Sale/TopSellingProducts/TopSellingProducts";
 import CashCreditSalesReport from "../pages/Sale/CashCreditSalesReport/CashCreditSalesReport";
 import TotalSalesSummary from "../pages/Sale/TotalSalesSummary/TotalSalesSummary";
+import PaymentApprovals from "../pages/Sale/PaymentApprovals/PaymentApprovals";
 import InvoiceMobile from "../pages/Invoices/InvoiceMobile";
 import InvoicePdf from "../pages/Invoices/InvoicePdf";
 import CostCategories from "../pages/CostCategories/CostCategories";
@@ -526,6 +527,18 @@ const AdminRoutes = ({ userRole, isAuthenticated }) => {
                       isAuthenticated={isAuthenticated}
                     >
                       <PaymentHistoryReport setLoader={setLoader} />
+                    </PrivateRoute>
+                  }
+                />
+                <Route
+                  path="/payment-approvals"
+                  element={
+                    <PrivateRoute
+                      roles={["Developer", "Payment-approval-page", "Payment-approve", "Payment-reject"]}
+                      userRole={userRole}
+                      isAuthenticated={isAuthenticated}
+                    >
+                      <PaymentApprovals setLoader={setLoader} />
                     </PrivateRoute>
                   }
                 />

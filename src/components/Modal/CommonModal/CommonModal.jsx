@@ -99,6 +99,9 @@ const CommonModal = (props) => {
     setRemoveTradeLicense(false);
     setRemoveNid(false);
     setExistingImage(null);
+    setReceiptImage(null);
+    setReceiptImageName("");
+    setReceiptImagePreview(null);
   };
   const onStart = (_event, uiData) => {
     const { clientWidth, clientHeight } = window.document.documentElement;
@@ -154,6 +157,25 @@ const CommonModal = (props) => {
         setNid(compressed);
       } else {
         setNid(file);
+      }
+    }
+  };
+
+  const [receiptImage, setReceiptImage] = useState(null);
+  const [receiptImageName, setReceiptImageName] = useState("");
+  const [receiptImagePreview, setReceiptImagePreview] = useState(null);
+
+  const handleReceiptImageChange = async (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setReceiptImageName(file.name);
+      if (file.type && file.type.startsWith("image/")) {
+        const compressed = await compressImage(file, { maxWidth: 1200, quality: 0.75 });
+        setReceiptImage(compressed);
+        setReceiptImagePreview(URL.createObjectURL(compressed));
+      } else {
+        setReceiptImage(file);
+        setReceiptImagePreview(null);
       }
     }
   };
@@ -769,6 +791,12 @@ const CommonModal = (props) => {
         payload.append("amount", inputValue.sell_price);
         payload.append("payment_method", inputValue.payment_method);
         payload.append("payment_date", date);
+        if (receiptImage) {
+          payload.append("receipt_image", receiptImage);
+        }
+        if (inputValue.note) {
+          payload.append("note", inputValue.note);
+        }
 
         setLoader(true);
         await ApiConfig.post(api, payload, { headers })
@@ -777,7 +805,11 @@ const CommonModal = (props) => {
               setInputValue({
                 payment_method: "",
                 sell_price: "",
+                note: "",
               });
+              setReceiptImage(null);
+              setReceiptImageName("");
+              setReceiptImagePreview(null);
               setDate("YYYY-MM-DD");
               handleCancel();
               setRelodeTable((prev) => !prev);
@@ -1341,6 +1373,67 @@ const CommonModal = (props) => {
               ""
             )}
             {/* ___ Date Section End  ___ */}
+
+            {/* ___ Payment Receipt Image & Note Start ___ */}
+            {identifier == "paymentStoreCustomer" ||
+            identifier == "paymentUpdateCustomer" ||
+            identifier == "paymentStoreSupplier" ||
+            identifier == "paymentUpdateSupplier" ? (
+              <div className="w-full mt-2">
+                <div className="mb-3">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Receipt / Deposit Slip Image
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={handleReceiptImageChange}
+                    className="w-full text-xs text-gray-600 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer border border-gray-300 rounded p-1"
+                  />
+                  {receiptImageName && (
+                    <div className="mt-1 text-[11px] text-slate-500">
+                      Selected: <strong>{receiptImageName}</strong>
+                    </div>
+                  )}
+                  {receiptImagePreview && (
+                    <div className="mt-2 relative inline-block">
+                      <img
+                        src={receiptImagePreview}
+                        alt="Receipt Preview"
+                        className="h-24 w-auto rounded border border-slate-300 shadow-sm object-contain"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReceiptImage(null);
+                          setReceiptImageName("");
+                          setReceiptImagePreview(null);
+                        }}
+                        className="absolute -top-1 -right-1 bg-red-600 text-white rounded-full w-5 h-5 text-xs flex items-center justify-center shadow hover:bg-red-700"
+                        title="Remove image"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mb-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Payment Note / Cheque No / Remarks (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    name="note"
+                    value={inputValue.note || ""}
+                    onChange={handleInputValue}
+                    placeholder="Cheque no, transaction id or remarks..."
+                    className="w-full border border-gray-300 rounded px-2.5 py-1.5 text-xs outline-none focus:border-blue-500 transition"
+                  />
+                </div>
+              </div>
+            ) : null}
+            {/* ___ Payment Receipt Image & Note End ___ */}
 
             {/* ___ Month Section Start  ___ */}
             {identifier == "salaryStore" ? (
