@@ -317,12 +317,14 @@ const TotalSalesSummary = ({ setLoader }) => {
         id: emp.id,
         name: emp.name,
         code: emp.employee_id,
+        designation: emp.designation?.name || "",
       }));
     }
     return (reportData.employees || []).map((emp) => ({
       id: emp.employee_id,
       name: emp.employee_name,
       code: emp.employee_code,
+      designation: emp.designation || "",
     }));
   }, [employees, reportData.employees]);
 
@@ -746,7 +748,9 @@ const TotalSalesSummary = ({ setLoader }) => {
                   <option value="">All Officers ({officerOptions.length})</option>
                   {officerOptions.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.name} {emp.code ? `(${emp.code})` : ""}
+                      {emp.name}
+                      {emp.code ? ` (${emp.code})` : ""}
+                      {emp.designation ? ` - ${emp.designation}` : ""}
                     </option>
                   ))}
                 </select>
