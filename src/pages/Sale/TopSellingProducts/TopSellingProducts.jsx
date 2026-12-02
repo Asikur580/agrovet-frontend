@@ -161,7 +161,6 @@ const TopSellingProducts = ({ setLoader }) => {
       (r) =>
         r.product_name?.toLowerCase().includes(lower) ||
         r.category_name?.toLowerCase().includes(lower) ||
-        r.brand_name?.toLowerCase().includes(lower) ||
         r.month_name?.toLowerCase().includes(lower)
     );
   }, [apiData, hasDateRange, searchTerm]);
@@ -286,7 +285,6 @@ const TopSellingProducts = ({ setLoader }) => {
           "Product Name",
           "Pack Size",
           "Category",
-          "Brand",
           "Sold Qty",
           "Bonus Qty",
           "Total Qty",
@@ -302,7 +300,6 @@ const TopSellingProducts = ({ setLoader }) => {
           item.product_name,
           item.pack_size || "-",
           item.category_name || "-",
-          item.brand_name || "-",
           Number(item.sold_quantity || 0),
           Number(item.bonus_quantity || 0),
           Number(item.total_quantity || 0),
@@ -314,7 +311,6 @@ const TopSellingProducts = ({ setLoader }) => {
       // Summary row at the bottom
       aoa.push([
         "Total of Filtered Items:",
-        "",
         "",
         "",
         "",
@@ -336,7 +332,7 @@ const TopSellingProducts = ({ setLoader }) => {
       };
 
       // 1. Company Title Row (Navy Blue, White text, 16pt bold)
-      for (let c = 0; c < 11; c++) {
+      for (let c = 0; c < 10; c++) {
         const ref = XLSX.utils.encode_cell({ r: 0, c });
         if (!ws[ref]) ws[ref] = { t: "s", v: "" };
         ws[ref].s = {
@@ -347,7 +343,7 @@ const TopSellingProducts = ({ setLoader }) => {
       }
 
       // 2. Report Subtitle Row (Royal Blue, White text, 11pt bold)
-      for (let c = 0; c < 11; c++) {
+      for (let c = 0; c < 10; c++) {
         const ref = XLSX.utils.encode_cell({ r: 1, c });
         if (!ws[ref]) ws[ref] = { t: "s", v: "" };
         ws[ref].s = {
@@ -358,7 +354,7 @@ const TopSellingProducts = ({ setLoader }) => {
       }
 
       // 3. Filter Metadata Row (Light gray background, 9.5pt italic)
-      for (let c = 0; c < 11; c++) {
+      for (let c = 0; c < 10; c++) {
         const ref = XLSX.utils.encode_cell({ r: 2, c });
         if (!ws[ref]) ws[ref] = { t: "s", v: "" };
         ws[ref].s = {
@@ -369,14 +365,14 @@ const TopSellingProducts = ({ setLoader }) => {
       }
 
       // 4. Table Header Row (Slate 900 Dark Luxury, 10.5pt bold white)
-      for (let c = 0; c < 11; c++) {
+      for (let c = 0; c < 10; c++) {
         const ref = XLSX.utils.encode_cell({ r: 4, c });
         if (ws[ref]) {
           ws[ref].s = {
             font: { name: "Calibri", sz: 10.5, bold: true, color: { rgb: "FFFFFF" } },
             fill: { fgColor: { rgb: "0F172A" } },
             alignment: {
-              horizontal: c === 2 ? "left" : c >= 6 && c <= 9 ? "right" : "center",
+              horizontal: c === 2 ? "left" : c >= 5 && c <= 8 ? "right" : "center",
               vertical: "center",
             },
             border: {
@@ -395,7 +391,7 @@ const TopSellingProducts = ({ setLoader }) => {
         const isZebra = idx % 2 === 1;
         const rowBg = isZebra ? "F8FAFC" : "FFFFFF";
 
-        for (let c = 0; c < 11; c++) {
+        for (let c = 0; c < 10; c++) {
           const ref = XLSX.utils.encode_cell({ r, c });
           if (!ws[ref]) continue;
 
@@ -418,25 +414,25 @@ const TopSellingProducts = ({ setLoader }) => {
             }
           } else if (c === 2) {
             isBold = true;
-          } else if (c === 8) {
+          } else if (c === 7) {
             // Total Qty
             isBold = true;
             fontColor = "1D4ED8";
-          } else if (c === 9) {
+          } else if (c === 8) {
             // Total Sales
             isBold = true;
             fontColor = "047857";
           }
 
           const alignment = {
-            horizontal: c === 2 ? "left" : c >= 6 && c <= 9 ? "right" : "center",
+            horizontal: c === 2 ? "left" : c >= 5 && c <= 8 ? "right" : "center",
             vertical: "center",
           };
 
           let numFmt = undefined;
-          if (c >= 6 && c <= 8) numFmt = "#,##0";
-          if (c === 9) numFmt = "#,##0.00";
-          if (c === 10) numFmt = "#,##0";
+          if (c >= 5 && c <= 7) numFmt = "#,##0";
+          if (c === 8) numFmt = "#,##0.00";
+          if (c === 9) numFmt = "#,##0";
 
           ws[ref].s = {
             font: { name: "Calibri", sz: 10, bold: isBold, color: { rgb: fontColor } },
@@ -450,24 +446,24 @@ const TopSellingProducts = ({ setLoader }) => {
 
       // 6. Summary Row (Double underline accounting format)
       const totalRowIdx = 5 + tableRows.length;
-      for (let c = 0; c < 11; c++) {
+      for (let c = 0; c < 10; c++) {
         const ref = XLSX.utils.encode_cell({ r: totalRowIdx, c });
         if (!ws[ref]) ws[ref] = { t: "s", v: "" };
 
         let numFmt = undefined;
-        if (c >= 6 && c <= 8) numFmt = "#,##0";
-        if (c === 9) numFmt = "#,##0.00";
-        if (c === 10) numFmt = "#,##0";
+        if (c >= 5 && c <= 7) numFmt = "#,##0";
+        if (c === 8) numFmt = "#,##0.00";
+        if (c === 9) numFmt = "#,##0";
 
         let fontColor = "0F172A";
-        if (c === 8) fontColor = "1E3A8A";
-        if (c === 9) fontColor = "065F46";
+        if (c === 7) fontColor = "1E3A8A";
+        if (c === 8) fontColor = "065F46";
 
         ws[ref].s = {
           font: { name: "Calibri", sz: 10.5, bold: true, color: { rgb: fontColor } },
           fill: { fgColor: { rgb: "E2E8F0" } },
           alignment: {
-            horizontal: c <= 5 ? "right" : c >= 6 && c <= 9 ? "right" : "center",
+            horizontal: c <= 4 ? "right" : c >= 5 && c <= 8 ? "right" : "center",
             vertical: "center",
           },
           border: {
@@ -482,10 +478,10 @@ const TopSellingProducts = ({ setLoader }) => {
 
       // Merges
       ws["!merges"] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 10 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 10 } },
-        { s: { r: 2, c: 0 }, e: { r: 2, c: 10 } },
-        { s: { r: totalRowIdx, c: 0 }, e: { r: totalRowIdx, c: 5 } },
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 9 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } },
+        { s: { r: 2, c: 0 }, e: { r: 2, c: 9 } },
+        { s: { r: totalRowIdx, c: 0 }, e: { r: totalRowIdx, c: 4 } },
       ];
 
       // Column Widths
@@ -495,7 +491,6 @@ const TopSellingProducts = ({ setLoader }) => {
         { wch: 34 }, // Product Name
         { wch: 12 }, // Pack Size
         { wch: 16 }, // Category
-        { wch: 16 }, // Brand
         { wch: 13 }, // Sold Qty
         { wch: 13 }, // Bonus Qty
         { wch: 14 }, // Total Qty
@@ -1005,7 +1000,7 @@ const TopSellingProducts = ({ setLoader }) => {
                 <input
                   type="text"
                   className="TopSellingPage-search-input"
-                  placeholder="Search by product, category, brand..."
+                  placeholder="Search by product, category..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
@@ -1020,7 +1015,6 @@ const TopSellingProducts = ({ setLoader }) => {
                       <th>Product Name</th>
                       <th style={{ width: "85px" }}>Pack Size</th>
                       <th style={{ width: "105px" }}>Category</th>
-                      <th style={{ width: "105px" }}>Brand</th>
                       <th style={{ textAlign: "right", width: "80px", whiteSpace: "nowrap" }}>Sold Qty</th>
                       <th style={{ textAlign: "right", width: "80px", whiteSpace: "nowrap" }}>Bonus Qty</th>
                       <th style={{ textAlign: "right", width: "85px", whiteSpace: "nowrap" }}>Total Qty</th>
@@ -1057,7 +1051,6 @@ const TopSellingProducts = ({ setLoader }) => {
                           </td>
                           <td>{item.pack_size || "-"}</td>
                           <td>{item.category_name || "-"}</td>
-                          <td>{item.brand_name || "-"}</td>
                           <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                             {formatNumber(item.sold_quantity)}
                           </td>
@@ -1085,7 +1078,7 @@ const TopSellingProducts = ({ setLoader }) => {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={hasDateRange ? 10 : 11} className="text-center py-8 text-gray-500">
+                        <td colSpan={hasDateRange ? 9 : 10} className="text-center py-8 text-gray-500">
                           No product sales found matching the selected criteria.
                         </td>
                       </tr>
@@ -1095,7 +1088,7 @@ const TopSellingProducts = ({ setLoader }) => {
                   {currentPage === totalPages && tableRows.length > 0 && (
                     <tfoot>
                       <tr>
-                        <td colSpan={hasDateRange ? 5 : 6} style={{ textAlign: "right", fontWeight: 700, paddingRight: "14px", whiteSpace: "nowrap" }}>
+                        <td colSpan={hasDateRange ? 4 : 5} style={{ textAlign: "right", fontWeight: 700, paddingRight: "14px", whiteSpace: "nowrap" }}>
                           Total of Filtered Items:
                         </td>
                         <td style={{ textAlign: "right", fontWeight: 700, whiteSpace: "nowrap" }}>

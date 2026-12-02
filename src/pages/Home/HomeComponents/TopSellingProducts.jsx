@@ -274,11 +274,6 @@ const TopSellingProducts = ({ setLoader }) => {
                         {activeTopProduct.category_name}
                       </span>
                     )}
-                    {activeTopProduct.brand_name && (
-                      <span className="TopSellingWidget-tag-brand">
-                        {activeTopProduct.brand_name}
-                      </span>
-                    )}
                   </div>
 
                   <div className="TopSellingWidget-action-wrap">
