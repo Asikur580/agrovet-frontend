@@ -456,6 +456,27 @@ const TotalSalesSummary = ({ setLoader }) => {
     return dayjs().format("DD MMM YYYY");
   }, [preset, dateRange]);
 
+  const buildReportFileName = (ext) => {
+    const fileSlug =
+      preset === "all"
+        ? "all-time"
+        : `${dateRange.start || today}-to-${dateRange.end || today}`;
+    const officerSlug = employeeId ? `-officer-${employeeId}` : "";
+    const selectedSlug = hasSelection ? `-selected-${targetEmployees.length}` : "";
+    return `Total-Sales-Summary-${fileSlug}${officerSlug}${selectedSlug}.${ext}`;
+  };
+
+  const triggerBlobDownload = (blob, fileName) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+
   const createReportPdfFile = async () => {
     const [{ pdf }, { default: TotalSalesSummaryPdfDocument }] = await Promise.all([
       import("@react-pdf/renderer"),
@@ -482,27 +503,10 @@ const TotalSalesSummary = ({ setLoader }) => {
       />
     ).toBlob();
 
-    const fileSlug =
-      preset === "all"
-        ? "all-time"
-        : `${dateRange.start || today}-to-${dateRange.end || today}`;
-    const officerSlug = employeeId ? `-officer-${employeeId}` : "";
-    const selectedSlug = hasSelection ? `-selected-${targetEmployees.length}` : "";
-    const fileName = `Total-Sales-Summary-${fileSlug}${officerSlug}${selectedSlug}.pdf`;
+    const fileName = buildReportFileName("pdf");
     const file = new File([blob], fileName, { type: "application/pdf" });
 
     return { blob, file, fileName };
-  };
-
-  const triggerPdfDownload = (blob, fileName) => {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
 
   const handleShareWhatsApp = async () => {
@@ -525,7 +529,7 @@ const TotalSalesSummary = ({ setLoader }) => {
         }
       }
 
-      triggerPdfDownload(blob, fileName);
+      triggerBlobDownload(blob, fileName);
       window.open("https://web.whatsapp.com/", "_blank", "noopener,noreferrer");
       toast.info(`PDF downloaded (${fileName}). Attach the PDF file in WhatsApp.`);
     } catch (err) {
@@ -546,7 +550,7 @@ const TotalSalesSummary = ({ setLoader }) => {
       setSharingChannel("gmail");
       const { blob, fileName } = await createReportPdfFile();
 
-      triggerPdfDownload(blob, fileName);
+      triggerBlobDownload(blob, fileName);
       const subject = `[Radiant Agrovet] Total Sales Summary - ${periodLabel}`;
       const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(
         subject
@@ -751,15 +755,52 @@ const TotalSalesSummary = ({ setLoader }) => {
         }
       });
 
+      ws["!margins"] = {
+        left: 0.25,
+        right: 0.25,
+        top: 0.4,
+        bottom: 0.4,
+        header: 0.2,
+        footer: 0.2,
+      };
+
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Total Sales Summary");
-      const fileSlug =
-        preset === "all"
-          ? "all-time"
-          : `${dateRange.start || today}-to-${dateRange.end || today}`;
-      const officerSlug = employeeId ? `-officer-${employeeId}` : "";
-      const selectedSlug = hasSelection ? `-selected-${targetEmployees.length}` : "";
-      XLSX.writeFile(wb, `Total-Sales-Summary-${fileSlug}${officerSlug}${selectedSlug}.xlsx`);
+      const fileName = buildReportFileName("xlsx");
+
+      // Inject A4 Landscape + Fit All Columns on 1 Page print setup into worksheet XML
+      try {
+        const rawBytes = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+        const cfb = XLSX.CFB.read(new Uint8Array(rawBytes), { type: "array" });
+        const sheetEntry = XLSX.CFB.find(cfb, "/xl/worksheets/sheet1.xml");
+        if (sheetEntry) {
+          let xml = new TextDecoder().decode(new Uint8Array(sheetEntry.content));
+          if (!xml.includes("<sheetPr")) {
+            xml = xml.replace(
+              "<dimension",
+              '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension'
+            );
+          }
+          if (!xml.includes("<pageSetup")) {
+            xml = xml.replace(
+              /(<pageMargins[^>]*\/>)/,
+              '$1<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
+            );
+          }
+          const encoded = new TextEncoder().encode(xml);
+          sheetEntry.content = Array.from(encoded);
+          sheetEntry.size = encoded.length;
+          const outBytes = XLSX.CFB.write(cfb, { type: "array", fileType: "zip" });
+          const excelBlob = new Blob([new Uint8Array(outBytes)], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          });
+          triggerBlobDownload(excelBlob, fileName);
+        } else {
+          XLSX.writeFile(wb, fileName);
+        }
+      } catch {
+        XLSX.writeFile(wb, fileName);
+      }
     } catch (err) {
       console.error("Excel export error:", err);
       alert("Failed to export Excel. Please try again.");
