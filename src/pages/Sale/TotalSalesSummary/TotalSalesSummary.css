@@ -518,6 +518,56 @@
   opacity: 0.68;
 }
 
+.TotalSalesSummary-table tbody tr.is-selected-row {
+  background-color: #eff6ff;
+  opacity: 1;
+}
+
+.TotalSalesSummary-table tbody tr.is-selected-row:hover {
+  background-color: #dbeafe;
+}
+
+.TotalSalesSummary-checkbox-cell {
+  cursor: pointer;
+  user-select: none;
+}
+
+.TotalSalesSummary-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.TotalSalesSummary-selection-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 0.74rem;
+}
+
+.TotalSalesSummary-clear-btn {
+  border: none;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.TotalSalesSummary-clear-btn:hover {
+  background: #bfdbfe;
+}
+
 .TotalSalesSummary-emp-btn {
   background: transparent;
   border: none;

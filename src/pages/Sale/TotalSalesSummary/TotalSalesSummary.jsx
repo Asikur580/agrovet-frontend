@@ -1,7 +1,8 @@
 /* eslint-disable react/prop-types */
-import React, { useState, useEffect, useContext, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useContext, useCallback, useMemo, useRef } from "react";
 import { HelmetProvider, Helmet } from "react-helmet-async";
 import { DatePicker, Modal, Spin } from "antd";
+import { toast } from "react-toastify";
 import dayjs from "dayjs";
 import {
   FaMoneyBillWave,
@@ -26,10 +27,6 @@ import {
 import ApiConfig from "../../../assets/js/ApiConfig";
 import { AuthContext } from "../../../context/AuthContext";
 import useStickyScroll from "../../../hooks/useStickyScroll";
-import {
-  shareReportWhatsApp,
-  shareReportGmail,
-} from "../../../assets/js/reportSharing";
 
 // Styles
 import "./TotalSalesSummary.css";
@@ -51,6 +48,8 @@ const TotalSalesSummary = ({ setLoader }) => {
   const [employees, setEmployees] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [hideZeroSales, setHideZeroSales] = useState(false);
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState([]);
+  const selectAllCheckboxRef = useRef(null);
   const [sortConfig, setSortConfig] = useState({
     key: "total_sales",
     direction: "desc",
@@ -90,6 +89,7 @@ const TotalSalesSummary = ({ setLoader }) => {
 
   const [loading, setLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [sharingChannel, setSharingChannel] = useState(null);
 
   // Fetch employees list for role filter
   const fetchEmployees = useCallback(async () => {
@@ -210,42 +210,44 @@ const TotalSalesSummary = ({ setLoader }) => {
     );
   };
 
-  const filteredEmployees = useMemo(() => {
-    let list = reportData.employees || [];
+  const getEmployeeKey = useCallback(
+    (emp) => String(emp.employee_id ?? emp.employee_code ?? emp.employee_name),
+    []
+  );
 
-    if (hideZeroSales) {
-      list = list.filter((emp) => Number(emp.total_sales || 0) > 0);
-    }
+  useEffect(() => {
+    const validIds = new Set(
+      (reportData.employees || []).map((emp) => getEmployeeKey(emp))
+    );
+    setSelectedEmployeeIds((prev) => {
+      const next = prev.filter((id) => validIds.has(String(id)));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [reportData.employees, getEmployeeKey]);
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      list = list.filter(
-        (emp) =>
-          emp.employee_name?.toLowerCase().includes(q) ||
-          emp.employee_code?.toLowerCase().includes(q) ||
-          emp.designation?.toLowerCase().includes(q) ||
-          emp.territory?.toLowerCase().includes(q)
-      );
-    }
-
-    const sorted = [...list].sort((a, b) => {
+  const sortEmployeeList = useCallback(
+    (list) => {
       const { key, direction } = sortConfig;
       const mult = direction === "asc" ? 1 : -1;
 
-      if (key === "employee_name") {
-        return mult * String(a.employee_name || "").localeCompare(String(b.employee_name || ""));
-      }
+      return [...list].sort((a, b) => {
+        if (key === "employee_name") {
+          return (
+            mult *
+            String(a.employee_name || "").localeCompare(String(b.employee_name || ""))
+          );
+        }
 
-      const diff = Number(a[key] || 0) - Number(b[key] || 0);
-      if (diff !== 0) return mult * diff;
-      return String(a.employee_name || "").localeCompare(String(b.employee_name || ""));
-    });
+        const diff = Number(a[key] || 0) - Number(b[key] || 0);
+        if (diff !== 0) return mult * diff;
+        return String(a.employee_name || "").localeCompare(String(b.employee_name || ""));
+      });
+    },
+    [sortConfig]
+  );
 
-    return sorted;
-  }, [reportData.employees, hideZeroSales, searchQuery, sortConfig]);
-
-  const filteredTotals = useMemo(() => {
-    return filteredEmployees.reduce(
+  const computeEmployeeTotals = useCallback((list) => {
+    return list.reduce(
       (acc, emp) => {
         acc.cash_sales += Number(emp.cash_sales || 0);
         acc.credit_sales += Number(emp.credit_sales || 0);
@@ -264,7 +266,114 @@ const TotalSalesSummary = ({ setLoader }) => {
         total_invoices: 0,
       }
     );
-  }, [filteredEmployees]);
+  }, []);
+
+  const filteredEmployees = useMemo(() => {
+    let list = reportData.employees || [];
+
+    if (hideZeroSales) {
+      list = list.filter((emp) => Number(emp.total_sales || 0) > 0);
+    }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      list = list.filter(
+        (emp) =>
+          emp.employee_name?.toLowerCase().includes(q) ||
+          emp.employee_code?.toLowerCase().includes(q) ||
+          emp.designation?.toLowerCase().includes(q) ||
+          emp.territory?.toLowerCase().includes(q)
+      );
+    }
+
+    return sortEmployeeList(list);
+  }, [reportData.employees, hideZeroSales, searchQuery, sortEmployeeList]);
+
+  const selectedIdSet = useMemo(() => new Set(selectedEmployeeIds), [selectedEmployeeIds]);
+
+  const selectedEmployees = useMemo(() => {
+    if (selectedIdSet.size === 0) return [];
+    const list = (reportData.employees || []).filter((emp) =>
+      selectedIdSet.has(getEmployeeKey(emp))
+    );
+    return sortEmployeeList(list);
+  }, [reportData.employees, selectedIdSet, getEmployeeKey, sortEmployeeList]);
+
+  const hasSelection = selectedEmployees.length > 0;
+  const targetEmployees = hasSelection ? selectedEmployees : filteredEmployees;
+
+  const filteredTotals = useMemo(
+    () => computeEmployeeTotals(filteredEmployees),
+    [filteredEmployees, computeEmployeeTotals]
+  );
+
+  const targetTotals = useMemo(
+    () => computeEmployeeTotals(targetEmployees),
+    [targetEmployees, computeEmployeeTotals]
+  );
+
+  const targetSummary = useMemo(() => {
+    if (!hasSelection) {
+      return reportData.summary;
+    }
+    const total = targetTotals.total_sales;
+    const cash = targetTotals.cash_sales;
+    const credit = targetTotals.credit_sales;
+    return {
+      total_sales: total,
+      cash_sales: cash,
+      credit_sales: credit,
+      total_invoices: targetTotals.total_invoices,
+      cash_invoices: targetTotals.cash_invoices,
+      credit_invoices: targetTotals.credit_invoices,
+      cash_percentage: total > 0 ? Number(((cash / total) * 100).toFixed(1)) : 0,
+      credit_percentage: total > 0 ? Number(((credit / total) * 100).toFixed(1)) : 0,
+      active_selling_employees: targetEmployees.filter(
+        (emp) => Number(emp.total_sales || 0) > 0
+      ).length,
+    };
+  }, [hasSelection, reportData.summary, targetTotals, targetEmployees]);
+
+  const allFilteredSelected = useMemo(() => {
+    if (!filteredEmployees.length) return false;
+    return filteredEmployees.every((emp) => selectedIdSet.has(getEmployeeKey(emp)));
+  }, [filteredEmployees, selectedIdSet, getEmployeeKey]);
+
+  const someFilteredSelected = useMemo(() => {
+    return filteredEmployees.some((emp) => selectedIdSet.has(getEmployeeKey(emp)));
+  }, [filteredEmployees, selectedIdSet, getEmployeeKey]);
+
+  useEffect(() => {
+    if (selectAllCheckboxRef.current) {
+      selectAllCheckboxRef.current.indeterminate =
+        someFilteredSelected && !allFilteredSelected;
+    }
+  }, [someFilteredSelected, allFilteredSelected]);
+
+  const handleToggleEmployee = useCallback(
+    (emp) => {
+      const id = getEmployeeKey(emp);
+      setSelectedEmployeeIds((prev) =>
+        prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+    },
+    [getEmployeeKey]
+  );
+
+  const handleToggleSelectAll = useCallback(() => {
+    const visibleIds = filteredEmployees.map((emp) => getEmployeeKey(emp));
+    setSelectedEmployeeIds((prev) => {
+      if (allFilteredSelected) {
+        const visibleSet = new Set(visibleIds);
+        return prev.filter((id) => !visibleSet.has(id));
+      }
+      return Array.from(new Set([...prev, ...visibleIds]));
+    });
+  }, [filteredEmployees, getEmployeeKey, allFilteredSelected]);
+
+  const handleClearSelection = useCallback(() => {
+    setSelectedEmployeeIds([]);
+  }, []);
 
   const handleOpenEmployeeInvoices = async (emp) => {
     setSelectedEmployee(emp);
@@ -347,100 +456,113 @@ const TotalSalesSummary = ({ setLoader }) => {
     return dayjs().format("DD MMM YYYY");
   }, [preset, dateRange]);
 
-  const handleShareWhatsApp = () => {
-    shareReportWhatsApp({
-      title: "Total Sales Summary",
-      period: periodLabel,
-      officer:
-        selectedOfficerName !== "All Officers"
-          ? selectedOfficerName
-          : searchQuery.trim()
-          ? `Search: "${searchQuery}"`
-          : "All Officers",
-      summaryItems: [
-        {
-          label: "Total Sales",
-          value: formatCurrency(reportData.summary?.total_sales),
-        },
-        {
-          label: "Cash Sales",
-          value: `${formatCurrency(reportData.summary?.cash_sales)} (${
-            reportData.summary?.cash_percentage
-          }%)`,
-        },
-        {
-          label: "Credit Sales",
-          value: `${formatCurrency(reportData.summary?.credit_sales)} (${
-            reportData.summary?.credit_percentage
-          }%)`,
-        },
-        {
-          label: "Total Invoices",
-          value: formatNumber(reportData.summary?.total_invoices),
-        },
-        {
-          label: "Active Officers",
-          value: formatNumber(reportData.summary?.active_selling_employees),
-        },
-        { label: "Officers Displayed", value: filteredEmployees.length },
-      ],
-      topItems: filteredEmployees.slice(0, 5).map((emp) => ({
-        name: emp.employee_name,
-        value: `${formatCurrency(emp.total_sales)} (${formatNumber(
-          emp.invoices_count
-        )} inv)`,
-      })),
-    });
+  const createReportPdfFile = async () => {
+    const [{ pdf }, { default: TotalSalesSummaryPdfDocument }] = await Promise.all([
+      import("@react-pdf/renderer"),
+      import("./TotalSalesSummaryPdf"),
+    ]);
+
+    let officerLabel = "All Officers";
+    if (hasSelection) {
+      officerLabel = `Selected Employees: ${targetEmployees.length}`;
+    } else if (selectedOfficerName !== "All Officers") {
+      officerLabel = `Officer: ${selectedOfficerName}`;
+    } else if (searchQuery.trim()) {
+      officerLabel = `Search: "${searchQuery}"`;
+    }
+
+    const blob = await pdf(
+      <TotalSalesSummaryPdfDocument
+        periodLabel={periodLabel}
+        officerLabel={officerLabel}
+        generatedAt={dayjs().format("DD MMM YYYY hh:mm A")}
+        summary={targetSummary}
+        employees={targetEmployees}
+        totals={targetTotals}
+      />
+    ).toBlob();
+
+    const fileSlug =
+      preset === "all"
+        ? "all-time"
+        : `${dateRange.start || today}-to-${dateRange.end || today}`;
+    const officerSlug = employeeId ? `-officer-${employeeId}` : "";
+    const selectedSlug = hasSelection ? `-selected-${targetEmployees.length}` : "";
+    const fileName = `Total-Sales-Summary-${fileSlug}${officerSlug}${selectedSlug}.pdf`;
+    const file = new File([blob], fileName, { type: "application/pdf" });
+
+    return { blob, file, fileName };
   };
 
-  const handleShareGmail = () => {
-    shareReportGmail({
-      title: "Total Sales Summary",
-      period: periodLabel,
-      officer:
-        selectedOfficerName !== "All Officers"
-          ? selectedOfficerName
-          : searchQuery.trim()
-          ? `Search: "${searchQuery}"`
-          : "All Officers",
-      summaryItems: [
-        {
-          label: "Total Sales",
-          value: formatCurrency(reportData.summary?.total_sales),
-        },
-        {
-          label: "Cash Sales",
-          value: `${formatCurrency(reportData.summary?.cash_sales)} (${
-            reportData.summary?.cash_percentage
-          }%)`,
-        },
-        {
-          label: "Credit Sales",
-          value: `${formatCurrency(reportData.summary?.credit_sales)} (${
-            reportData.summary?.credit_percentage
-          }%)`,
-        },
-        {
-          label: "Total Invoices",
-          value: formatNumber(reportData.summary?.total_invoices),
-        },
-        {
-          label: "Active Officers",
-          value: formatNumber(reportData.summary?.active_selling_employees),
-        },
-        { label: "Officers Displayed", value: filteredEmployees.length },
-      ],
-      topItems: filteredEmployees.slice(0, 5).map((emp) => ({
-        name: emp.employee_name,
-        value: `${formatCurrency(emp.total_sales)} (${formatNumber(
-          emp.invoices_count
-        )} inv)`,
-      })),
-    });
+  const triggerPdfDownload = (blob, fileName) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+
+  const handleShareWhatsApp = async () => {
+    if (!targetEmployees.length) {
+      alert("No employee data available to share.");
+      return;
+    }
+
+    try {
+      setSharingChannel("whatsapp");
+      const { blob, file, fileName } = await createReportPdfFile();
+
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return;
+        } catch (shareErr) {
+          if (shareErr?.name === "AbortError") return;
+        }
+      }
+
+      triggerPdfDownload(blob, fileName);
+      window.open("https://web.whatsapp.com/", "_blank", "noopener,noreferrer");
+      toast.info(`PDF downloaded (${fileName}). Attach the PDF file in WhatsApp.`);
+    } catch (err) {
+      console.error("WhatsApp PDF share error:", err);
+      toast.error("Failed to generate PDF for WhatsApp.");
+    } finally {
+      setSharingChannel(null);
+    }
+  };
+
+  const handleShareGmail = async () => {
+    if (!targetEmployees.length) {
+      alert("No employee data available to share.");
+      return;
+    }
+
+    try {
+      setSharingChannel("gmail");
+      const { blob, fileName } = await createReportPdfFile();
+
+      triggerPdfDownload(blob, fileName);
+      const subject = `[Radiant Agrovet] Total Sales Summary - ${periodLabel}`;
+      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(
+        subject
+      )}`;
+      window.open(gmailUrl, "_blank", "noopener,noreferrer");
+      toast.info(`PDF downloaded (${fileName}). Attach the PDF file in Gmail.`);
+    } catch (err) {
+      console.error("Gmail PDF share error:", err);
+      toast.error("Failed to generate PDF for Gmail.");
+    } finally {
+      setSharingChannel(null);
+    }
   };
 
   const handleExportExcel = async () => {
-    if (!filteredEmployees.length) {
+    if (!targetEmployees.length) {
       alert("No employee data available to export.");
       return;
     }
@@ -449,10 +571,12 @@ const TotalSalesSummary = ({ setLoader }) => {
       setIsExporting(true);
       const XLSX = await import("xlsx-js-style");
 
-      const { summary } = reportData;
       const title = "Radiant Agrovet - Total & Employee-Wise Sales Summary";
-      const officerSub =
-        selectedOfficerName !== "All Officers" ? ` | Officer: ${selectedOfficerName}` : "";
+      const officerSub = hasSelection
+        ? ` | Selected Employees: ${targetEmployees.length}`
+        : selectedOfficerName !== "All Officers"
+        ? ` | Officer: ${selectedOfficerName}`
+        : "";
       const periodSub = `Period: ${periodLabel}${officerSub} | Exported: ${dayjs().format(
         "YYYY-MM-DD HH:mm"
       )}`;
@@ -463,11 +587,11 @@ const TotalSalesSummary = ({ setLoader }) => {
         [],
         [
           "Total Sales (Tk)",
-          Number(summary?.total_sales || 0),
+          Number(targetSummary?.total_sales || 0),
           "Total Cash Sales (Tk)",
-          Number(summary?.cash_sales || 0),
+          Number(targetSummary?.cash_sales || 0),
           "Total Credit Sales (Tk)",
-          Number(summary?.credit_sales || 0),
+          Number(targetSummary?.credit_sales || 0),
         ],
         [],
         [
@@ -485,7 +609,7 @@ const TotalSalesSummary = ({ setLoader }) => {
         ],
       ];
 
-      filteredEmployees.forEach((emp, idx) => {
+      targetEmployees.forEach((emp, idx) => {
         dataRows.push([
           idx + 1,
           emp.employee_code || "",
@@ -504,15 +628,17 @@ const TotalSalesSummary = ({ setLoader }) => {
       dataRows.push([
         "",
         "",
-        "Grand Total",
+        hasSelection
+          ? `Grand Total (${targetEmployees.length} Selected)`
+          : "Grand Total",
         "",
         "",
-        Number(filteredTotals.cash_sales || 0),
-        Number(filteredTotals.credit_sales || 0),
-        Number(filteredTotals.total_sales || 0),
-        Number(filteredTotals.cash_invoices || 0),
-        Number(filteredTotals.credit_invoices || 0),
-        Number(filteredTotals.total_invoices || 0),
+        Number(targetTotals.cash_sales || 0),
+        Number(targetTotals.credit_sales || 0),
+        Number(targetTotals.total_sales || 0),
+        Number(targetTotals.cash_invoices || 0),
+        Number(targetTotals.credit_invoices || 0),
+        Number(targetTotals.total_invoices || 0),
       ]);
 
       const ws = XLSX.utils.aoa_to_sheet(dataRows);
@@ -582,7 +708,7 @@ const TotalSalesSummary = ({ setLoader }) => {
       });
 
       const startDataRow = 7;
-      const endDataRow = startDataRow + filteredEmployees.length;
+      const endDataRow = startDataRow + targetEmployees.length;
       for (let r = startDataRow; r < endDataRow; r++) {
         const bg = r % 2 === 0 ? "F8FAFC" : "FFFFFF";
         colLetters.forEach((col, cIdx) => {
@@ -632,7 +758,8 @@ const TotalSalesSummary = ({ setLoader }) => {
           ? "all-time"
           : `${dateRange.start || today}-to-${dateRange.end || today}`;
       const officerSlug = employeeId ? `-officer-${employeeId}` : "";
-      XLSX.writeFile(wb, `Total-Sales-Summary-${fileSlug}${officerSlug}.xlsx`);
+      const selectedSlug = hasSelection ? `-selected-${targetEmployees.length}` : "";
+      XLSX.writeFile(wb, `Total-Sales-Summary-${fileSlug}${officerSlug}${selectedSlug}.xlsx`);
     } catch (err) {
       console.error("Excel export error:", err);
       alert("Failed to export Excel. Please try again.");
@@ -788,45 +915,79 @@ const TotalSalesSummary = ({ setLoader }) => {
               <button
                 type="button"
                 onClick={handleExportExcel}
-                disabled={isExporting || !filteredEmployees.length}
+                disabled={isExporting || !targetEmployees.length}
                 className="TotalSalesSummary-btn-excel"
-                title="Export report to Excel"
+                title={
+                  hasSelection
+                    ? `Export ${selectedEmployees.length} selected employee(s) to Excel`
+                    : "Export report to Excel"
+                }
               >
                 <FaFileExcel size={14} />
-                <span>{isExporting ? "Exporting..." : "Export Excel"}</span>
+                <span>
+                  {isExporting
+                    ? "Exporting..."
+                    : hasSelection
+                    ? `Export Excel (${selectedEmployees.length})`
+                    : "Export Excel"}
+                </span>
               </button>
 
               <button
                 type="button"
                 onClick={() => window.print()}
-                disabled={!filteredEmployees.length}
+                disabled={!targetEmployees.length}
                 className="TotalSalesSummary-btn-print"
-                title="Print report"
+                title={
+                  hasSelection
+                    ? `Print ${selectedEmployees.length} selected employee(s)`
+                    : "Print report"
+                }
               >
                 <FaPrint size={14} />
-                <span>Print</span>
+                <span>{hasSelection ? `Print (${selectedEmployees.length})` : "Print"}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleShareWhatsApp}
-                disabled={!filteredEmployees.length}
+                disabled={sharingChannel !== null || !targetEmployees.length}
                 className="TotalSalesSummary-btn-whatsapp"
-                title="Share report via WhatsApp"
+                title={
+                  hasSelection
+                    ? `Download PDF for ${selectedEmployees.length} selected employee(s) & open WhatsApp`
+                    : "Download PDF report & open WhatsApp"
+                }
               >
                 <FaWhatsapp size={15} />
-                <span>WhatsApp</span>
+                <span>
+                  {sharingChannel === "whatsapp"
+                    ? "Generating PDF..."
+                    : hasSelection
+                    ? `WhatsApp (${selectedEmployees.length})`
+                    : "WhatsApp"}
+                </span>
               </button>
 
               <button
                 type="button"
                 onClick={handleShareGmail}
-                disabled={!filteredEmployees.length}
+                disabled={sharingChannel !== null || !targetEmployees.length}
                 className="TotalSalesSummary-btn-gmail"
-                title="Share report via Gmail"
+                title={
+                  hasSelection
+                    ? `Download PDF for ${selectedEmployees.length} selected employee(s) & open Gmail`
+                    : "Download PDF report & open Gmail"
+                }
               >
                 <FaEnvelope size={14} />
-                <span>Gmail</span>
+                <span>
+                  {sharingChannel === "gmail"
+                    ? "Generating PDF..."
+                    : hasSelection
+                    ? `Gmail (${selectedEmployees.length})`
+                    : "Gmail"}
+                </span>
               </button>
             </div>
           </div>
@@ -929,11 +1090,29 @@ const TotalSalesSummary = ({ setLoader }) => {
                 4. Employee-Wise Cash &amp; Credit Sales
               </h2>
               <p className="text-xs text-slate-500 m-0 mt-0.5">
-                Click any employee to view their invoices for this date range
+                Select employees for Export, Print, WhatsApp &amp; Gmail, or click an employee to
+                view invoices
               </p>
             </div>
-            <div className="text-xs text-slate-500">
-              Showing <strong>{filteredEmployees.length}</strong> employees
+            <div className="flex items-center gap-2 flex-wrap">
+              {hasSelection && (
+                <div className="TotalSalesSummary-selection-pill">
+                  <span>
+                    <strong>{selectedEmployees.length}</strong> selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleClearSelection}
+                    className="TotalSalesSummary-clear-btn"
+                    title="Clear selected employees"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+              <div className="text-xs text-slate-500">
+                Showing <strong>{filteredEmployees.length}</strong> employees
+              </div>
             </div>
           </div>
 
@@ -954,6 +1133,17 @@ const TotalSalesSummary = ({ setLoader }) => {
               <table className="TotalSalesSummary-table">
                 <thead>
                   <tr>
+                    <th style={{ width: "44px", textAlign: "center" }}>
+                      <input
+                        ref={selectAllCheckboxRef}
+                        type="checkbox"
+                        checked={allFilteredSelected}
+                        onChange={handleToggleSelectAll}
+                        className="TotalSalesSummary-checkbox"
+                        aria-label="Select all displayed employees"
+                        title="Select / deselect all displayed employees"
+                      />
+                    </th>
                     <th style={{ width: "55px", textAlign: "center" }}>SL</th>
                     <th>
                       <button
@@ -1015,12 +1205,34 @@ const TotalSalesSummary = ({ setLoader }) => {
                     const credit = Number(emp.credit_sales || 0);
                     const cashPct = total > 0 ? Math.round((cash / total) * 100) : 0;
                     const creditPct = total > 0 ? 100 - cashPct : 0;
+                    const empKey = getEmployeeKey(emp);
+                    const isSelected = selectedIdSet.has(empKey);
+                    const rowClassName = [
+                      total === 0 ? "is-zero-row" : "",
+                      isSelected ? "is-selected-row" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ");
 
                     return (
                       <tr
-                        key={emp.employee_id || idx}
-                        className={total === 0 ? "is-zero-row" : ""}
+                        key={empKey || idx}
+                        className={rowClassName}
                       >
+                        <td
+                          style={{ textAlign: "center" }}
+                          className="TotalSalesSummary-checkbox-cell"
+                          onClick={() => handleToggleEmployee(emp)}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleToggleEmployee(emp)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="TotalSalesSummary-checkbox"
+                            aria-label={`Select ${emp.employee_name}`}
+                          />
+                        </td>
                         <td style={{ textAlign: "center" }} className="text-slate-500 font-semibold">
                           {idx + 1}
                         </td>
@@ -1088,7 +1300,7 @@ const TotalSalesSummary = ({ setLoader }) => {
                 </tbody>
                 <tfoot>
                   <tr className="TotalSalesSummary-footer-row">
-                    <td colSpan={2} style={{ textAlign: "right", fontWeight: 700 }}>
+                    <td colSpan={3} style={{ textAlign: "right", fontWeight: 700 }}>
                       Grand Total ({filteredEmployees.length} Employees):
                     </td>
                     <td style={{ textAlign: "right" }} className="font-bold text-emerald-800">
@@ -1235,23 +1447,24 @@ const TotalSalesSummary = ({ setLoader }) => {
           <h3>Total Sales &amp; Employee-Wise Summary</h3>
           <p>
             Period: {periodLabel}
-            {selectedOfficerName !== "All Officers" ? ` | Sales Officer: ${selectedOfficerName}` : ""}{" "}
-            | Printed: {dayjs().format("DD MMM YYYY hh:mm A")}
+            {selectedOfficerName !== "All Officers" ? ` | Sales Officer: ${selectedOfficerName}` : ""}
+            {hasSelection ? ` | Selected Employees: ${targetEmployees.length}` : ""} | Printed:{" "}
+            {dayjs().format("DD MMM YYYY hh:mm A")}
           </p>
         </div>
 
         <div className="tss-print-summary">
           <div className="tss-print-summary-box">
             <div className="label">Total Sales</div>
-            <div className="amount">{formatCurrency(summary?.total_sales)}</div>
+            <div className="amount">{formatCurrency(targetSummary?.total_sales)}</div>
           </div>
           <div className="tss-print-summary-box">
             <div className="label">Total Cash Sales</div>
-            <div className="amount">{formatCurrency(summary?.cash_sales)}</div>
+            <div className="amount">{formatCurrency(targetSummary?.cash_sales)}</div>
           </div>
           <div className="tss-print-summary-box">
             <div className="label">Total Credit Sales</div>
-            <div className="amount">{formatCurrency(summary?.credit_sales)}</div>
+            <div className="amount">{formatCurrency(targetSummary?.credit_sales)}</div>
           </div>
         </div>
 
@@ -1267,7 +1480,7 @@ const TotalSalesSummary = ({ setLoader }) => {
             </tr>
           </thead>
           <tbody>
-            {filteredEmployees.map((emp, idx) => (
+            {targetEmployees.map((emp, idx) => (
               <tr key={emp.employee_id || idx}>
                 <td style={{ textAlign: "center" }}>{idx + 1}</td>
                 <td>
@@ -1290,18 +1503,18 @@ const TotalSalesSummary = ({ setLoader }) => {
           <tfoot>
             <tr className="tss-print-footer">
               <td colSpan={2} style={{ textAlign: "right" }}>
-                Grand Total:
+                Grand Total ({targetEmployees.length} Employees):
               </td>
               <td style={{ textAlign: "right" }} className="tss-nowrap">
-                {formatCurrency(filteredTotals.cash_sales)}
+                {formatCurrency(targetTotals.cash_sales)}
               </td>
               <td style={{ textAlign: "right" }} className="tss-nowrap">
-                {formatCurrency(filteredTotals.credit_sales)}
+                {formatCurrency(targetTotals.credit_sales)}
               </td>
               <td style={{ textAlign: "right" }} className="tss-nowrap">
-                {formatCurrency(filteredTotals.total_sales)}
+                {formatCurrency(targetTotals.total_sales)}
               </td>
-              <td style={{ textAlign: "center" }}>{filteredTotals.total_invoices}</td>
+              <td style={{ textAlign: "center" }}>{targetTotals.total_invoices}</td>
             </tr>
           </tfoot>
         </table>
