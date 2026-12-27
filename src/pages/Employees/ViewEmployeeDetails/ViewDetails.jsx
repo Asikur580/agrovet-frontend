@@ -126,6 +126,11 @@ const ViewDetails = ({ setLoader }) => {
                   <table className="w-full font-bold text-md">
                     <tbody>
                       <tr className="align-top">
+                        <td className="w-3">Employee ID</td>
+                        <td className="w-5 text-center font-black">:</td>
+                        <td>{info.employee_id}</td>
+                      </tr>
+                      <tr className="align-top">
                         <td className="w-3">Name</td>
                         <td className="w-5 text-center font-black">:</td>
                         <td>{info.name}</td>

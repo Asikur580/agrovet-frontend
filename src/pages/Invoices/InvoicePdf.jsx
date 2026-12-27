@@ -29,12 +29,15 @@ Font.register({ family: "Kalpurush", src: Kalpurush });
 //=>>> Styles
 const styles = StyleSheet.create({
   page: {
-    fontFamily: "Kalpurush",
+    // English text in DM Sans (compact); Bangla values use Kalpurush via customerDetailsVal
+    fontFamily: "DMSansRegular",
     color: "#000",
     backgroundColor: "#fff",
     paddingTop: "25px",
     paddingBottom: "25px",
-    paddingHorizontal: "35px",
+    // Plain number = pt. With dpi={300}, "35px" shrank to only 8pt and the
+    // printer's margin cut off the right side of the invoice.
+    paddingHorizontal: 20,
   },
 
   //=>>> Header start
@@ -84,7 +87,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   tableColHeader: {
-    fontSize: "0.72rem",
+    fontSize: 11,
     borderStyle: "solid",
     borderColor: "#000",
     borderWidth: 1.2,
@@ -95,7 +98,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#e4e4e4",
   },
   tableCol: {
-    fontSize: "0.72rem",
+    fontSize: 11,
     borderStyle: "solid",
     borderColor: "#000",
     borderWidth: 1.2,
@@ -105,7 +108,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: "2px",
   },
   tableCellHeader: {
-    fontWeight: "bold",
+    fontFamily: "DMSansSemiBold",
     textAlign: "center",
   },
   tableCell: {

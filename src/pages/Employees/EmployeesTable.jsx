@@ -108,7 +108,7 @@ const EmployeesTable = ({
           const district = String(item.district || "").toLowerCase();
           const nid = String(item.national_id || "").toLowerCase();
           const desig = String(item.designation?.name || "").toLowerCase();
-          const empId = String(item.generated_employee_id || item.id || "").toLowerCase();
+          const empId = String(item.employee_id || "").toLowerCase();
 
           return (
             name.includes(lower) ||
@@ -179,9 +179,13 @@ const EmployeesTable = ({
         grow: 3,
         sortable: true,
         selector: (row) => row.name,
+        style: { justifyContent: "flex-start" },
         cell: (row) => (
-          <div className="py-1">
+          <div className="py-1 text-left">
             <div className="font-bold text-slate-900">{row.name}</div>
+            <div className="text-xs font-semibold text-slate-500">
+              ID: {row.employee_id || "-"}
+            </div>
             {row.user?.email ? (
               <div className="text-xs text-blue-600 font-medium">
                 {row.user.email}

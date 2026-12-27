@@ -61,6 +61,12 @@ const UsersTable = (props) => {
       selector: (row, index) => index + 1,
     },
     {
+      name: "Employee Name",
+      field: "employee_name",
+      selector: (row) => row.employee?.name || "-",
+      sortable: true,
+    },
+    {
       name: "Email",
       field: "email",
       selector: (row) => row.email,
@@ -146,10 +152,12 @@ const UsersTable = (props) => {
 
   //___ Searching function ___//
   useEffect(() => {
-    const result = apiData.filter((filteredApiData) => {
-      return filteredApiData.email
-        .toLowerCase()
-        .match(searchData.toLowerCase());
+    const query = searchData.toLowerCase();
+    const result = apiData.filter((user) => {
+      return (
+        user.email?.toLowerCase().includes(query) ||
+        user.employee?.name?.toLowerCase().includes(query)
+      );
     });
     setFilteredApiData(result);
   }, [searchData]);
