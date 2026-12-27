@@ -32,10 +32,11 @@ import LogoutBtn from "./LogoutBtn";
 //=>>> Additional utility
 import { AuthContext } from "../../context/AuthContext";
 import useEscapeKey from "../../hooks/useEscapeKey";
+import { canViewSalesReturns } from "../../assets/js/salesReturnAccess";
 
 const sidenav = (props) => {
   const { toggleSideNav, setToggleSideNav } = props;
-  const { headers, userRole } = useContext(AuthContext);
+  const { headers, userRole, userDesignationSlug } = useContext(AuthContext);
   const location = useLocation();
 
   const CloseSideNav = () => {
@@ -60,6 +61,7 @@ const sidenav = (props) => {
       path == "/order-create" ||
       path == "/sales" ||
       path == "/sales-create" ||
+      path == "/returns" ||
       (Array.isArray(path.match("/invoice/")) &&
         path.match("/invoice/")[0] == "/invoice/");
     const isReportPath =
@@ -197,6 +199,10 @@ const sidenav = (props) => {
     () =>
       ["Developer", "Office-cost-page"].some((item) => userRole.includes(item)),
     [userRole]
+  );
+  const sales_returns = useMemo(
+    () => canViewSalesReturns(userRole, userDesignationSlug),
+    [userRole, userDesignationSlug]
   );
   const payment_approval = useMemo(
     () =>
@@ -466,6 +472,14 @@ const sidenav = (props) => {
                 <NavLink to="/sales-create" onClick={CloseSideNav}>
                   <FaHandPointRight className="icon" size={16} />
                   <p>Invoice create</p>
+                </NavLink>
+              </li>
+            )}
+            {sales_returns && (
+              <li>
+                <NavLink to="/returns" onClick={CloseSideNav}>
+                  <FaHandPointRight className="icon" size={16} />
+                  <p>Sales returns</p>
                 </NavLink>
               </li>
             )}

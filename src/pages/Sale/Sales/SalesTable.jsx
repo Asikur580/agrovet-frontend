@@ -14,19 +14,23 @@ import {
   FaCloudDownloadAlt,
 } from "react-icons/fa";
 import { IoTrashBinSharp } from "react-icons/io5";
-import { MdLocalOffer } from "react-icons/md";
+import { MdLocalOffer, MdAssignmentReturn } from "react-icons/md";
 
 //=>>> Components
 const SaleCartUpdateModal2 = lazy(() =>
   import("../../../components/Modal/SaleModal/SaleCartUpdateModal2")
 );
 import OfferModal from "../../../components/Modal/SaleModal/OfferModal";
+const SalesReturnModal = lazy(() =>
+  import("../../../components/Modal/SaleModal/SalesReturnModal")
+);
 
 //=>>> Utilities
 import ApiConfig from "../../../assets/js/ApiConfig";
 import { DataContext } from "../../../context/DataContext";
 import { TableStyles, rowPerPage } from "../../../assets/js/Utility";
 import useOSDetection from "../../../hooks/useOSDetection";
+import { canCreateSalesReturn } from "../../../assets/js/salesReturnAccess";
 
 const SalesTable = (props) => {
   const {
@@ -150,7 +154,7 @@ const SalesTable = (props) => {
     } : { name: "Printed", selector: () => "-" },
     {
       name: "Action",
-      width: "180px",
+      width: "210px",
       cell: (row) => (
         <div className="d-flex" style={{ gap: "20px" }}>
           {["Developer", "Sale-edit"].some((item) =>
@@ -285,6 +289,20 @@ const SalesTable = (props) => {
                 }}
               />
             </OfferModal>
+          )}
+          {canCreateSalesReturn(userRole, userDesignationSlug) && (
+            <Suspense fallback="">
+              <SalesReturnModal
+                invoiceId={row.id}
+                headers={headers}
+                setRelodeTable={setRelodeTable}
+                toolTip="Sales return"
+              >
+                <MdAssignmentReturn
+                  style={{ color: "var(--orange, #ff9800)", fontSize: "1.3rem" }}
+                />
+              </SalesReturnModal>
+            </Suspense>
           )}
         </div>
       ),

@@ -967,10 +967,15 @@ const ModalTable = (props) => {
                                 {index + 1}
                               </td>
                               <td className={`${prTr.b} ${prTr.bc} ${prTr.px}`}>
-                                {item.supplier_name}
+                                {/* Sales returns have no supplier; show the return reference instead */}
+                                {item.supplier_name || (
+                                  <span className="text-orange-600 font-semibold">
+                                    {item.purpose || "-"}
+                                  </span>
+                                )}
                               </td>
                               <td className={`${prTr.b} ${prTr.bc} ${prTr.px}`}>
-                                {item.buy_price}
+                                {item.buy_price ?? "-"}
                               </td>
                               <td className={`${prTr.b} ${prTr.bc} ${prTr.px}`}>
                                 {item.quantity}

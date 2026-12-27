@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useState, useEffect } from "react";
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { ToastContainer, toast } from "react-toastify";
 import AuthProvider from "../context/AuthContext";
 import DataProvider from "../context/DataContext";
@@ -44,6 +44,7 @@ import TopSellingProducts from "../pages/Sale/TopSellingProducts/TopSellingProdu
 import CashCreditSalesReport from "../pages/Sale/CashCreditSalesReport/CashCreditSalesReport";
 import TotalSalesSummary from "../pages/Sale/TotalSalesSummary/TotalSalesSummary";
 import PaymentApprovals from "../pages/Sale/PaymentApprovals/PaymentApprovals";
+const SalesReturns = lazy(() => import("../pages/Sale/SalesReturns/SalesReturns"));
 import InvoiceMobile from "../pages/Invoices/InvoiceMobile";
 import InvoicePdf from "../pages/Invoices/InvoicePdf";
 import CostCategories from "../pages/CostCategories/CostCategories";
@@ -528,6 +529,20 @@ const AdminRoutes = ({ userRole, isAuthenticated }) => {
                     >
                       <PaymentHistoryReport setLoader={setLoader} />
                     </PrivateRoute>
+                  }
+                />
+                <Route
+                  path="/returns"
+                  element={
+                    // Access (admin designation or permission) is checked inside the page,
+                    // because the designation is only available from AuthContext
+                    isAuthenticated ? (
+                      <Suspense fallback={<Loader />}>
+                        <SalesReturns setLoader={setLoader} />
+                      </Suspense>
+                    ) : (
+                      <Navigate to="/login" replace />
+                    )
                   }
                 />
                 <Route
